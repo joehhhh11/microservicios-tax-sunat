@@ -1,0 +1,488 @@
+{
+  "info": {
+    "name": "SUNAT Tax Assistant POC (SIMULADO)",
+    "_postman_id": "a1b2c3d4-0001-4a00-9000-sunattaxpoc01",
+    "description": "Coleccion de la prueba de concepto academica: Asistente Tributario Predictivo (SIMULADO).\n\nDos microservicios:\n- tax-analysis-service (:8081)\n- tax-advisory-service (:8082)\n\nADVERTENCIA: Reglas y datos SIMULADOS con fines academicos. Sin validez tributaria oficial.\n\nFlujo recomendado (ejecutar en orden):\n1. Health analysis / Health advisory\n2. Crear analisis  -> guarda {{analysisId}} automaticamente\n3. Obtener analisis por id\n4. Generar advisory -> guarda {{advisoryId}} automaticamente\n5. Obtener advisory por id / listar / PATCH estado\n6. Carpeta 'Casos de error' (404, 400, 503)\n\nVariables: {{base_analysis}}, {{base_advisory}}, {{ruc}}, {{analysisId}}, {{advisoryId}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_analysis", "value": "http://localhost:8081", "type": "string" },
+    { "key": "base_advisory", "value": "http://localhost:8082", "type": "string" },
+    { "key": "ruc", "value": "20123456789", "type": "string" },
+    { "key": "analysisId", "value": "", "type": "string" },
+    { "key": "advisoryId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "0. Health",
+      "item": [
+        {
+          "name": "Health - tax-analysis-service",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_analysis}}/actuator/health",
+              "host": ["{{base_analysis}}"],
+              "path": ["actuator", "health"]
+            },
+            "description": "Verifica que el servicio de analisis (:8081) esta arriba."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('status UP', function () { pm.expect(pm.response.json().status).to.eql('UP'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health - tax-advisory-service",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_advisory}}/actuator/health",
+              "host": ["{{base_advisory}}"],
+              "path": ["actuator", "health"]
+            },
+            "description": "Verifica que el servicio de asesoria (:8082) esta arriba."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('status UP', function () { pm.expect(pm.response.json().status).to.eql('UP'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Tax Analysis (:8081)",
+      "item": [
+        {
+          "name": "Crear analisis (riesgo HIGH)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruc\": \"{{ruc}}\",\n  \"taxPeriod\": \"2026-06\",\n  \"monthlySales\": 18000.00,\n  \"monthlyPurchases\": 9000.00,\n  \"declaredIgv\": 450.00,\n  \"issuedInvoices\": 85,\n  \"receivedInvoices\": 42\n}"
+            },
+            "url": {
+              "raw": "{{base_analysis}}/api/v1/tax-analyses",
+              "host": ["{{base_analysis}}"],
+              "path": ["api", "v1", "tax-analyses"]
+            },
+            "description": "Crea un analisis. Con estos datos el motor simulado clasifica el riesgo como HIGH. Guarda el analysisId en la variable de coleccion."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', function () { pm.response.to.have.status(201); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Tiene analysisId', function () { pm.expect(json.analysisId).to.be.a('string').and.not.empty; });",
+                  "pm.test('riskLevel HIGH', function () { pm.expect(json.riskLevel).to.eql('HIGH'); });",
+                  "pm.test('riskScore entre 0 y 100', function () { pm.expect(json.riskScore).to.be.within(0, 100); });",
+                  "pm.collectionVariables.set('analysisId', json.analysisId);",
+                  "console.log('analysisId guardado: ' + json.analysisId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear analisis (riesgo LOW)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruc\": \"{{ruc}}\",\n  \"taxPeriod\": \"2026-05\",\n  \"monthlySales\": 10000.00,\n  \"monthlyPurchases\": 8000.00,\n  \"declaredIgv\": 1700.00,\n  \"issuedInvoices\": 20,\n  \"receivedInvoices\": 15\n}"
+            },
+            "url": {
+              "raw": "{{base_analysis}}/api/v1/tax-analyses",
+              "host": ["{{base_analysis}}"],
+              "path": ["api", "v1", "tax-analyses"]
+            },
+            "description": "Ejemplo con datos coherentes: el motor simulado clasifica el riesgo como LOW (sin hallazgos)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', function () { pm.response.to.have.status(201); });",
+                  "pm.test('riskLevel LOW', function () { pm.expect(pm.response.json().riskLevel).to.eql('LOW'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Obtener analisis por id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_analysis}}/api/v1/tax-analyses/{{analysisId}}",
+              "host": ["{{base_analysis}}"],
+              "path": ["api", "v1", "tax-analyses", "{{analysisId}}"]
+            },
+            "description": "Consulta el analisis creado usando el analysisId guardado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Coincide analysisId', function () { pm.expect(pm.response.json().analysisId).to.eql(pm.collectionVariables.get('analysisId')); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar analisis por RUC (paginado)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_analysis}}/api/v1/tax-analyses/taxpayer/{{ruc}}?page=0&size=10",
+              "host": ["{{base_analysis}}"],
+              "path": ["api", "v1", "tax-analyses", "taxpayer", "{{ruc}}"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
+            },
+            "description": "Lista paginada de analisis de un contribuyente."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar todos los analisis (paginado)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_analysis}}/api/v1/tax-analyses?page=0&size=10",
+              "host": ["{{base_analysis}}"],
+              "path": ["api", "v1", "tax-analyses"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Tax Advisory (:8082)",
+      "item": [
+        {
+          "name": "Generar advisory (llama por REST al 8081)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"analysisId\": \"{{analysisId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_advisory}}/api/v1/advisories",
+              "host": ["{{base_advisory}}"],
+              "path": ["api", "v1", "advisories"]
+            },
+            "description": "Genera una asesoria. Internamente el tax-advisory-service consulta por REST al tax-analysis-service (:8081), evalua el riesgo y crea la alerta con recomendaciones. Guarda el advisoryId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', function () { pm.response.to.have.status(201); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Tiene advisoryId', function () { pm.expect(json.advisoryId).to.be.a('string').and.not.empty; });",
+                  "pm.test('severity CRITICAL (riesgo HIGH)', function () { pm.expect(json.severity).to.eql('CRITICAL'); });",
+                  "pm.test('Tiene recomendaciones', function () { pm.expect(json.recommendations).to.be.an('array').that.is.not.empty; });",
+                  "pm.collectionVariables.set('advisoryId', json.advisoryId);",
+                  "console.log('advisoryId guardado: ' + json.advisoryId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Obtener advisory por id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_advisory}}/api/v1/advisories/{{advisoryId}}",
+              "host": ["{{base_advisory}}"],
+              "path": ["api", "v1", "advisories", "{{advisoryId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Coincide advisoryId', function () { pm.expect(pm.response.json().advisoryId).to.eql(pm.collectionVariables.get('advisoryId')); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar advisories por RUC (paginado)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_advisory}}/api/v1/advisories/taxpayer/{{ruc}}?page=0&size=10",
+              "host": ["{{base_advisory}}"],
+              "path": ["api", "v1", "advisories", "taxpayer", "{{ruc}}"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar todas las advisories (paginado)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_advisory}}/api/v1/advisories?page=0&size=10",
+              "host": ["{{base_advisory}}"],
+              "path": ["api", "v1", "advisories"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH estado advisory -> REVIEWED",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"REVIEWED\"\n}"
+            },
+            "url": {
+              "raw": "{{base_advisory}}/api/v1/advisories/{{advisoryId}}/status",
+              "host": ["{{base_advisory}}"],
+              "path": ["api", "v1", "advisories", "{{advisoryId}}", "status"]
+            },
+            "description": "Cambia el estado de la alerta de forma validada. Valores validos: PENDING_REVIEW, REVIEWED, DISMISSED."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Estado = REVIEWED', function () { pm.expect(pm.response.json().status).to.eql('REVIEWED'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Casos de error",
+      "item": [
+        {
+          "name": "400 - Validacion (analisis con datos invalidos)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruc\": \"123\",\n  \"taxPeriod\": \"2026-13\",\n  \"monthlySales\": -5,\n  \"monthlyPurchases\": 9000,\n  \"declaredIgv\": 450,\n  \"issuedInvoices\": -1,\n  \"receivedInvoices\": 42\n}"
+            },
+            "url": {
+              "raw": "{{base_analysis}}/api/v1/tax-analyses",
+              "host": ["{{base_analysis}}"],
+              "path": ["api", "v1", "tax-analyses"]
+            },
+            "description": "RUC invalido, periodo con mes invalido y valores negativos: debe devolver 400 VALIDATION_ERROR con el detalle por campo."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', function () { pm.response.to.have.status(400); });",
+                  "var json = pm.response.json();",
+                  "pm.test('code VALIDATION_ERROR', function () { pm.expect(json.code).to.eql('VALIDATION_ERROR'); });",
+                  "pm.test('Incluye details', function () { pm.expect(json.details).to.be.an('array').that.is.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "404 - Advisory con analysisId inexistente",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"analysisId\": \"00000000-0000-0000-0000-000000000000\"\n}"
+            },
+            "url": {
+              "raw": "{{base_advisory}}/api/v1/advisories",
+              "host": ["{{base_advisory}}"],
+              "path": ["api", "v1", "advisories"]
+            },
+            "description": "El analisis no existe en el servicio remoto: el advisory debe devolver 404 ANALYSIS_NOT_FOUND. (Requiere que el tax-analysis-service este arriba.)"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('code ANALYSIS_NOT_FOUND', function () { pm.expect(pm.response.json().code).to.eql('ANALYSIS_NOT_FOUND'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "503 - Advisory con analysis caido",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"analysisId\": \"{{analysisId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_advisory}}/api/v1/advisories",
+              "host": ["{{base_advisory}}"],
+              "path": ["api", "v1", "advisories"]
+            },
+            "description": "PARA DEMOSTRAR EL 503: detén primero el tax-analysis-service (:8081) y luego ejecuta esta peticion. El advisory debe responder 503 ANALYSIS_SERVICE_UNAVAILABLE. (Si el 8081 esta arriba, devolvera 201; es lo esperado.)"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 503) {",
+                  "  pm.test('code ANALYSIS_SERVICE_UNAVAILABLE', function () { pm.expect(pm.response.json().code).to.eql('ANALYSIS_SERVICE_UNAVAILABLE'); });",
+                  "} else {",
+                  "  console.log('El tax-analysis-service esta arriba (status ' + pm.response.code + '). Para ver el 503, detenlo y reintenta.');",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "404 - Obtener analisis inexistente",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_analysis}}/api/v1/tax-analyses/00000000-0000-0000-0000-000000000000",
+              "host": ["{{base_analysis}}"],
+              "path": ["api", "v1", "tax-analyses", "00000000-0000-0000-0000-000000000000"]
+            },
+            "description": "Consulta un analisis que no existe: 404 RESOURCE_NOT_FOUND."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('code RESOURCE_NOT_FOUND', function () { pm.expect(pm.response.json().code).to.eql('RESOURCE_NOT_FOUND'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

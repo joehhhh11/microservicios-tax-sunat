@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: tax-analysis-service
+  datasource:
+    url: ${ANALYSIS_DB_URL:jdbc:postgresql://localhost:5432/tax_analysis_db}
+    username: ${ANALYSIS_DB_USER:postgres}
+    password: ${ANALYSIS_DB_PASSWORD:joehxd}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      # POC academica: 'update' es aceptable. En produccion usar migraciones (Flyway/Liquibase).
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: false
+    open-in-view: false
+
+server:
+  port: 8081
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Solo se exponen health e info para esta POC.
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: tax-analysis-service
+    description: Analisis tributario simulado (POC academica)
+    disclaimer: Reglas y datos simulados, sin validez tributaria oficial.
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

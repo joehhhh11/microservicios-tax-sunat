@@ -1,0 +1,50 @@
+sequenceDiagram
+    autonumber
+    actor Cliente as Cliente (Postman / IntelliJ / App)
+    participant AnaAPI as tax-analysis-service :8081
+    participant Engine as SimulatedTaxRiskEngine
+    participant AnaDB as tax_analysis_db
+    participant AdvAPI as tax-advisory-service :8082
+    participant Client as TaxAnalysisClient (RestClient)
+    participant Factory as AdvisoryFactory
+    participant AdvDB as tax_advisory_db
+
+    Note over Cliente,AnaDB: PASO A — Crear el análisis tributario simulado
+
+    Cliente->>AnaAPI: POST /api/v1/tax-analyses<br/>{ ruc, taxPeriod, ventas, compras, igv, comprobantes }
+    activate AnaAPI
+    AnaAPI->>AnaAPI: Bean Validation (RUC 11 dígitos, periodo, no negativos)
+    AnaAPI->>Engine: evaluate(ventas, compras, igv, emitidos, recibidos)
+    activate Engine
+    Engine->>Engine: Evalúa indicadores simulados<br/>(SIM-IGV-001, SIM-MARGIN-002, SIM-DOC-003/004)
+    Engine-->>AnaAPI: RiskAssessment { score 0-100, riskLevel, issues, explicación }
+    deactivate Engine
+    AnaAPI->>AnaDB: INSERT TaxAnalysis + DetectedIssue
+    AnaDB-->>AnaAPI: OK (publicId UUID)
+    AnaAPI-->>Cliente: 201 Created<br/>{ analysisId, riskScore, riskLevel, detectedIssues, explanation }
+    deactivate AnaAPI
+
+    Note over Cliente,AdvDB: PASO B — Generar la asesoría (llamada REST real entre microservicios)
+
+    Cliente->>AdvAPI: POST /api/v1/advisories<br/>{ analysisId }
+    activate AdvAPI
+    AdvAPI->>AdvAPI: Bean Validation (analysisId no nulo)
+    AdvAPI->>Client: fetchAnalysis(analysisId)
+    activate Client
+    Client->>AnaAPI: GET /api/v1/tax-analyses/{analysisId}<br/>(HTTP REST/JSON, timeouts configurados)
+    activate AnaAPI
+    AnaAPI->>AnaDB: SELECT por publicId
+    AnaDB-->>AnaAPI: TaxAnalysis
+    AnaAPI-->>Client: 200 OK { analysisId, riskScore, riskLevel, ... }
+    deactivate AnaAPI
+    Client-->>AdvAPI: TaxAnalysisView
+    deactivate Client
+    AdvAPI->>Factory: buildAlert(analysisView)
+    activate Factory
+    Factory->>Factory: Mapea riskLevel → severity<br/>(HIGH→CRITICAL, MEDIUM→WARNING, LOW→INFO)<br/>+ genera recomendaciones
+    Factory-->>AdvAPI: TaxAlert + Recommendations
+    deactivate Factory
+    AdvAPI->>AdvDB: INSERT TaxAlert + Recommendation
+    AdvDB-->>AdvAPI: OK (publicId UUID)
+    AdvAPI-->>Cliente: 201 Created<br/>{ advisoryId, severity, title, message, recommendations, status }
+    deactivate AdvAPI

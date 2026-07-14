@@ -1,0 +1,51 @@
+# =====================================================================
+# Docker Compose - SOLO para levantar las dos bases de datos PostgreSQL
+# de la POC academica "Asistente Tributario Predictivo (simulado)".
+#
+# Cada microservicio tiene su PROPIA base de datos e independiente:
+#   - tax_analysis_db  -> puerto host 5433
+#   - tax_advisory_db  -> puerto host 5434
+#
+# Las credenciales por defecto son locales y demostrativas. Pueden
+# sobreescribirse mediante variables de entorno o un archivo .env.
+# =====================================================================
+
+services:
+
+  tax-analysis-db:
+    image: postgres:16-alpine
+    container_name: tax_analysis_db
+    environment:
+      POSTGRES_DB: ${ANALYSIS_DB_NAME:-tax_analysis_db}
+      POSTGRES_USER: ${ANALYSIS_DB_USER:-analysis_user}
+      POSTGRES_PASSWORD: ${ANALYSIS_DB_PASSWORD:-analysis_local_pwd}
+    ports:
+      - "5433:5432"
+    volumes:
+      - tax_analysis_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ANALYSIS_DB_USER:-analysis_user} -d ${ANALYSIS_DB_NAME:-tax_analysis_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  tax-advisory-db:
+    image: postgres:16-alpine
+    container_name: tax_advisory_db
+    environment:
+      POSTGRES_DB: ${ADVISORY_DB_NAME:-tax_advisory_db}
+      POSTGRES_USER: ${ADVISORY_DB_USER:-advisory_user}
+      POSTGRES_PASSWORD: ${ADVISORY_DB_PASSWORD:-advisory_local_pwd}
+    ports:
+      - "5434:5432"
+    volumes:
+      - tax_advisory_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ADVISORY_DB_USER:-advisory_user} -d ${ADVISORY_DB_NAME:-tax_advisory_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  tax_analysis_data:
+  tax_advisory_data:

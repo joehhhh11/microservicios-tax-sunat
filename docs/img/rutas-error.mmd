@@ -1,0 +1,28 @@
+sequenceDiagram
+    autonumber
+    actor Cliente
+    participant AdvAPI as tax-advisory-service :8082
+    participant Client as TaxAnalysisClient
+    participant AnaAPI as tax-analysis-service :8081
+
+    Cliente->>AdvAPI: POST /api/v1/advisories { analysisId }
+    activate AdvAPI
+    AdvAPI->>Client: fetchAnalysis(analysisId)
+    activate Client
+    Client->>AnaAPI: GET /api/v1/tax-analyses/{analysisId}
+
+    alt 200 OK — el análisis existe
+        AnaAPI-->>Client: 200 { análisis }
+        Client-->>AdvAPI: TaxAnalysisView
+        AdvAPI-->>Cliente: 201 Created { asesoría }
+    else 404 — el análisis no existe
+        AnaAPI-->>Client: 404 Not Found
+        Client-->>AdvAPI: throw AnalysisNotFoundException
+        AdvAPI-->>Cliente: 404 { code: "ANALYSIS_NOT_FOUND" }
+    else Servicio caído / timeout / 5xx
+        AnaAPI--x Client: sin respuesta (conexión rechazada o timeout)
+        Client-->>AdvAPI: throw AnalysisServiceUnavailableException
+        AdvAPI-->>Cliente: 503 { code: "ANALYSIS_SERVICE_UNAVAILABLE" }
+    end
+    deactivate Client
+    deactivate AdvAPI

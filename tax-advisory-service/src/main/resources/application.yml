@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: tax-advisory-service
+  datasource:
+    url: ${ADVISORY_DB_URL:jdbc:postgresql://localhost:5432/tax_advisory_db}
+    username: ${ADVISORY_DB_USER:postgres}
+    password: ${ADVISORY_DB_PASSWORD:joehxd}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: false
+    open-in-view: false
+
+server:
+  port: 8082
+
+services:
+  tax-analysis:
+    base-url: ${TAX_ANALYSIS_BASE_URL:http://localhost:8081}
+    connect-timeout-ms: 2000
+    read-timeout-ms: 3000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: tax-advisory-service
+    description: Alertas y recomendaciones tributarias simuladas (POC academica)
+    disclaimer: Reglas y datos simulados, sin validez tributaria oficial.
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
